@@ -5,7 +5,9 @@ import jakarta.mail.MessagingException;
 import jakarta.mail.Session;
 import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeMultipart;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -105,7 +107,11 @@ class SesEmailProvider implements EmailProvider {
             }
             message.setSubject(email.subject(), CHARSET);
             message.setSentDate(new Date());
-            message.setText(email.html(), CHARSET, "html");
+            MimeBodyPart text = new MimeBodyPart();
+            text.setText(PlainText.of(email.html()), CHARSET, "plain");
+            MimeBodyPart html = new MimeBodyPart();
+            html.setText(email.html(), CHARSET, "html");
+            message.setContent(new MimeMultipart("alternative", text, html));
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             message.writeTo(out);
             return out.toByteArray();
