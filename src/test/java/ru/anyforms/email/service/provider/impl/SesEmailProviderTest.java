@@ -3,6 +3,7 @@ package ru.anyforms.email.service.provider.impl;
 import jakarta.mail.Session;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeMultipart;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import ru.anyforms.email.exception.EmailDeliveryException;
@@ -54,6 +55,12 @@ class SesEmailProviderTest {
         assertEquals("Команда anyforms", ((InternetAddress) mime.getFrom()[0]).getPersonal());
         assertEquals("Заказ #AB12 передан в СДЭК", mime.getSubject());
         assertEquals("help@anyforms.ru", ((InternetAddress) mime.getReplyTo()[0]).getAddress());
+        MimeMultipart parts = (MimeMultipart) mime.getContent();
+        assertTrue(parts.getContentType().startsWith("multipart/alternative"));
+        assertTrue(parts.getBodyPart(0).isMimeType("text/plain"));
+        assertEquals("Здравствуйте!\n", parts.getBodyPart(0).getContent());
+        assertTrue(parts.getBodyPart(1).isMimeType("text/html"));
+        assertEquals("<p>Здравствуйте!</p>", parts.getBodyPart(1).getContent());
     }
 
     @Test

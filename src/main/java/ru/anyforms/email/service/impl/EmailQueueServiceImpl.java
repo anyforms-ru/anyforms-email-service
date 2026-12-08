@@ -51,6 +51,7 @@ class EmailQueueServiceImpl implements EmailQueueService {
     private final GetterEmailMessage getterEmailMessage;
     private final SaverEmailMessage saverEmailMessage;
     private final EmailTemplateService emailTemplateService;
+    private final EmailLayout emailLayout;
     private final Clock clock;
     private final ObjectMapper canonicalMapper = JsonMapper.builder()
             .configure(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, true)
@@ -60,10 +61,12 @@ class EmailQueueServiceImpl implements EmailQueueService {
     EmailQueueServiceImpl(GetterEmailMessage getterEmailMessage,
                           SaverEmailMessage saverEmailMessage,
                           EmailTemplateService emailTemplateService,
+                          EmailLayout emailLayout,
                           Clock clock) {
         this.getterEmailMessage = getterEmailMessage;
         this.saverEmailMessage = saverEmailMessage;
         this.emailTemplateService = emailTemplateService;
+        this.emailLayout = emailLayout;
         this.clock = clock;
     }
 
@@ -81,6 +84,7 @@ class EmailQueueServiceImpl implements EmailQueueService {
         }
 
         RenderedEmailDTO rendered = render(request);
+        String html = emailLayout.wrap(request.type(), rendered.subject(), rendered.html());
         Instant now = clock.instant();
         EmailMessage message = EmailMessage.builder()
                 .id(UUID.randomUUID())
@@ -93,7 +97,7 @@ class EmailQueueServiceImpl implements EmailQueueService {
                 .fromName(blankToNull(request.fromName()))
                 .replyTo(blankToNull(request.replyTo()))
                 .subject(rendered.subject())
-                .html(rendered.html())
+                .html(html)
                 .status(EmailMessageStatus.QUEUED)
                 .nextAttemptAt(now)
                 .createdAt(now)
@@ -121,6 +125,7 @@ class EmailQueueServiceImpl implements EmailQueueService {
         String replyTo = blankToNull(request.replyTo());
 
         RenderedEmailDTO rendered = emailTemplateService.render(templateCode, request.variables());
+        String html = emailLayout.wrap(request.type(), rendered.subject(), rendered.html());
         Instant now = clock.instant();
         int queued = 0;
         for (String to : recipients.values()) {
@@ -138,7 +143,7 @@ class EmailQueueServiceImpl implements EmailQueueService {
                     .fromName(fromName)
                     .replyTo(replyTo)
                     .subject(rendered.subject())
-                    .html(rendered.html())
+                    .html(html)
                     .status(EmailMessageStatus.QUEUED)
                     .nextAttemptAt(now)
                     .createdAt(now)
