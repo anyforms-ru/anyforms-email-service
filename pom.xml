@@ -20,6 +20,10 @@
         <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <aws.sdk.version>2.25.11</aws.sdk.version>
+        <jacoco.version>0.8.12</jacoco.version>
+        <!-- Минимальная доля покрытых строк для mvn verify без БД (тесты с Postgres пропускаются);
+             с -DemailDb=true порог выше — см. профиль email-db -->
+        <jacoco.minimum.line>0.47</jacoco.minimum.line>
     </properties>
 
     <dependencies>
@@ -85,6 +89,56 @@
     <build>
         <plugins>
             <plugin>
+                <!-- Покрытие тестами: mvn verify падает, если строк покрыто меньше порога.
+                     Отчёт — target/site/jacoco/index.html -->
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <configuration>
+                    <excludes>
+                        <!-- Классы без логики: DTO и точка входа -->
+                        <exclude>ru/anyforms/email/dto/**</exclude>
+                        <exclude>ru/anyforms/email/EmailServiceApplication.class</exclude>
+                    </excludes>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>check</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <rule>
+                                    <element>BUNDLE</element>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${jacoco.minimum.line}</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
@@ -98,5 +152,21 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <!-- mvn verify -DemailDb=true: идут и тесты с живым Postgres (так в CI), покрытие выше -->
+            <id>email-db</id>
+            <activation>
+                <property>
+                    <name>emailDb</name>
+                    <value>true</value>
+                </property>
+            </activation>
+            <properties>
+                <jacoco.minimum.line>0.71</jacoco.minimum.line>
+            </properties>
+        </profile>
+    </profiles>
 
 </project>
