@@ -50,7 +50,7 @@ class EmailQueueServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new EmailQueueServiceImpl(getter, saver, templates, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new EmailQueueServiceImpl(getter, saver, templates, new EmailLayout(), Clock.fixed(NOW, ZoneOffset.UTC));
         when(getter.getByClientAndIdempotencyKey(CLIENT, KEY)).thenReturn(Optional.empty());
         when(saver.insertIfAbsent(any())).thenReturn(true);
     }
@@ -71,7 +71,8 @@ class EmailQueueServiceImplTest {
         assertEquals(EmailMessageStatus.QUEUED, response.status());
         assertEquals(saved.getId(), response.id());
         assertEquals("Ваш заказ оформлен", saved.getSubject());
-        assertEquals("<p>hi</p>", saved.getHtml());
+        assertTrue(saved.getHtml().contains("<p>hi</p>"));
+        assertTrue(saved.getHtml().contains(EmailLayout.LOGO));
         assertEquals("Команда di_gips", saved.getFromName());
         assertEquals(NOW, saved.getNextAttemptAt());
         assertEquals(64, saved.getRequestHash().length());
@@ -87,7 +88,7 @@ class EmailQueueServiceImplTest {
         ArgumentCaptor<EmailMessage> captor = ArgumentCaptor.forClass(EmailMessage.class);
         verify(saver).insertIfAbsent(captor.capture());
         assertEquals("login-code", captor.getValue().getTemplateCode());
-        assertEquals("<b>123456</b>", captor.getValue().getHtml());
+        assertTrue(captor.getValue().getHtml().contains("<b>123456</b>"));
     }
 
     @Test
